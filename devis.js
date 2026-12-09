@@ -69,14 +69,14 @@ function libelle(p) {
 
 // Adresses françaises : Géoplateforme (rapide). Hôtels, lieux et Monaco : Photon (plus lent, arrive ensuite).
 async function chercherAdresses(q, signal) {
-  const url = 'https://data.geopf.fr/geocodage/search?' + new URLSearchParams({ q, limit: '5', lat: '43.70', lon: '7.26' });
+  const url = 'https://data.geopf.fr/geocodage/search?' + new URLSearchParams({ q, limit: '10', lat: '43.70', lon: '7.26' });
   const r = await fetch(url, { signal });
   if (!r.ok) throw new Error('recherche');
   const d = await r.json();
   return d.features.map((f) => {
     const p = f.properties;
     return { titre: p.name, sous: [p.postcode, p.city].filter(Boolean).join(' '), lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], ville: p.city || '', pays: 'FR' };
-  });
+  }).filter((x) => distanceKm(x, VILLES.nice) < 300); // on écarte les homonymes à l'autre bout de la France
 }
 async function chercherLieux(q, signal) {
   const url = 'https://photon.komoot.io/api/?' + new URLSearchParams({ q, lang: 'fr', limit: '6', lat: '43.70', lon: '7.26', bbox: '4.5,42.8,8.0,44.6' });
