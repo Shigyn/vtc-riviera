@@ -69,15 +69,52 @@ function libelle(p) {
 
 // Adresses françaises : Géoplateforme (rapide). Hôtels, lieux et Monaco : Photon (plus lent, arrive ensuite).
 async function chercherAdresses(q, signal) {
-  const url = 'https://data.geopf.fr/geocodage/search?' + new URLSearchParams({ q, limit: '10', lat: '43.70', lon: '7.26' });
+  const url = 'https://data.geopf.fr/geocodage/search?' + new URLSearchParams({ q, index: 'address,poi', limit: '10', lat: '43.70', lon: '7.26' });
   const r = await fetch(url, { signal });
   if (!r.ok) throw new Error('recherche');
   const d = await r.json();
+  const un = (v) => (Array.isArray(v) ? v[0] : v) || '';
   return d.features.map((f) => {
-    const p = f.properties;
-    return { titre: p.name, sous: [p.postcode, p.city].filter(Boolean).join(' '), lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], ville: p.city || '', pays: 'FR' };
+    const p = f.properties, ville = un(p.city);
+    return { titre: un(p.name), sous: [p._type === 'poi' ? '' : un(p.postcode), ville].filter(Boolean).join(' '), lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], ville, pays: 'FR' };
   });
 }
+
+// Monaco n'est pas dans la base d'adresses française : rues, quartiers et lieux connus, en local.
+const MC = {
+  monteCarlo: [43.7396, 7.4270], condamine: [43.7345, 7.4205], rocher: [43.7311, 7.4199], fontvieille: [43.7285, 7.4160],
+  larvotto: [43.7445, 7.4330], moneghetti: [43.7362, 7.4140], saintRoman: [43.7480, 7.4385], spelugues: [43.7405, 7.4290],
+};
+const MONACO = [
+  ['Monte-Carlo', 'monteCarlo'], ['La Condamine', 'condamine'], ['Monaco-Ville (le Rocher)', 'rocher'], ['Fontvieille', 'fontvieille'],
+  ['Larvotto', 'larvotto'], ['Moneghetti', 'moneghetti'], ['Saint-Roman', 'saintRoman'], ['La Rousse', 'saintRoman'],
+  ['Casino de Monte-Carlo', 'monteCarlo'], ['Place du Casino', 'monteCarlo'], ['Hôtel de Paris', 'monteCarlo'], ['Hôtel Hermitage', 'monteCarlo'],
+  ['Hôtel Métropole', 'monteCarlo'], ['Fairmont Monte-Carlo', 'spelugues'], ['Monte-Carlo Bay', 'saintRoman'], ['Le Méridien Beach Plaza', 'larvotto'],
+  ['Grimaldi Forum', 'larvotto'], ['Port Hercule', 'condamine'], ['Palais princier', 'rocher'], ['Musée océanographique', 'rocher'],
+  ['Stade Louis-II', 'fontvieille'], ['Héliport de Monaco', 'fontvieille'], ['Columbus Monaco', 'fontvieille'], ['Novotel Monte-Carlo', 'condamine'],
+  ['Boulevard Princesse Charlotte', 'monteCarlo'], ['Avenue Princesse Grace', 'larvotto'], ['Boulevard des Moulins', 'spelugues'],
+  ['Avenue de Monte-Carlo', 'monteCarlo'], ['Avenue des Spélugues', 'spelugues'], ['Boulevard Albert Ier', 'condamine'],
+  ['Boulevard Rainier III', 'moneghetti'], ['Rue Grimaldi', 'condamine'], ['Rue Caroline', 'condamine'], ['Quai Antoine Ier', 'condamine'],
+  ['Avenue de la Costa', 'monteCarlo'], ['Avenue Saint-Michel', 'monteCarlo'], ['Avenue de la Madone', 'monteCarlo'],
+  ['Avenue de Grande-Bretagne', 'spelugues'], ['Boulevard Louis II', 'spelugues'], ['Boulevard du Larvotto', 'larvotto'],
+  ["Boulevard d'Italie", 'saintRoman'], ['Avenue de Fontvieille', 'fontvieille'], ['Boulevard Charles III', 'fontvieille'],
+  ['Avenue Hector Otto', 'moneghetti'], ['Avenue Prince Pierre', 'condamine'], ["Avenue d'Ostende", 'condamine'], ['Boulevard de Suisse', 'monteCarlo'],
+  ['Place du Palais', 'rocher'], ['Rue du Gabian', 'fontvieille'], ['Avenue de la Porte Neuve', 'rocher'], ['Boulevard de Belgique', 'moneghetti'],
+].map(([titre, q]) => ({ titre, sous: '98000 Monaco', lat: MC[q][0], lon: MC[q][1], ville: 'Monaco', pays: 'MC', cles: sansAccents(titre + ' monaco monte carlo 98000') }));
+
+function chercherMonaco(q) {
+  const num = (q.match(/^\s*(\d+[a-z]?)\b/i) || [])[1];
+  const mots = sansAccents(q.replace(/^\s*\d+[a-z]?\b/i, '')).replace(/[',.-]/g, ' ').split(/\s+/).filter((m) => m.length > 1 && !['de', 'du', 'des', 'la', 'le', 'bd', 'av'].includes(m));
+  if (!mots.length) return [];
+  const res = MONACO.filter((l) => mots.every((m) => l.cles.includes(m))).slice(0, 4)
+    .map((l) => (num && !/^(Monte|La |Monaco|Larvotto|Fontvieille|Moneghetti|Saint)/.test(l.titre) ? { ...l, titre: `${num} ${l.titre}` } : l));
+  // Rien trouvé mais l'adresse est clairement à Monaco : on la prend telle quelle.
+  if (!res.length && /monaco|monte.?carlo|98000/i.test(q)) {
+    res.push({ titre: q.replace(/[,\s]*(98000|monaco|monte.?carlo)\s*$/i, '').trim() || 'Monaco', sous: '98000 Monaco', lat: MC.monteCarlo[0], lon: MC.monteCarlo[1], ville: 'Monaco', pays: 'MC' });
+  }
+  return res;
+}
+
 async function chercherLieux(q, signal) {
   const url = 'https://photon.komoot.io/api/?' + new URLSearchParams({ q, lang: 'fr', limit: '6', lat: '43.70', lon: '7.26', bbox: '4.5,42.8,8.0,44.6' });
   const r = await fetch(url, { signal });
@@ -134,9 +171,13 @@ function brancher(nom) {
     minuteur = setTimeout(() => {
       ctrl = new AbortController();
       let adresses = [], autres = [];
-      const maj = () => { if (lieux[nom]) return; choix = fusionner([rapides.slice(0, 3), adresses, autres]); afficher(); };
+      const monaco = chercherMonaco(q);
+      const maj = () => { if (lieux[nom]) return; choix = fusionner([rapides.slice(0, 3), monaco, adresses, autres]); afficher(); };
+      if (monaco.length) maj();
       chercherAdresses(q, ctrl.signal).then((r) => { adresses = r; maj(); }).catch(() => {});
-      chercherLieux(q, ctrl.signal).then((r) => { autres = r; maj(); }).catch(() => {});
+      const ctrlLent = new AbortController(), arret = setTimeout(() => ctrlLent.abort(), 6000);
+      ctrl.signal.addEventListener('abort', () => ctrlLent.abort());
+      chercherLieux(q, ctrlLent.signal).then((r) => { autres = r; maj(); }).catch(() => {}).finally(() => clearTimeout(arret));
     }, 250);
   });
   input.addEventListener('keydown', (e) => {
