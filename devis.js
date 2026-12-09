@@ -76,7 +76,7 @@ async function chercherAdresses(q, signal) {
   return d.features.map((f) => {
     const p = f.properties;
     return { titre: p.name, sous: [p.postcode, p.city].filter(Boolean).join(' '), lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], ville: p.city || '', pays: 'FR' };
-  }).filter((x) => distanceKm(x, VILLES.nice) < 300); // on écarte les homonymes à l'autre bout de la France
+  });
 }
 async function chercherLieux(q, signal) {
   const url = 'https://photon.komoot.io/api/?' + new URLSearchParams({ q, lang: 'fr', limit: '6', lat: '43.70', lon: '7.26', bbox: '4.5,42.8,8.0,44.6' });
@@ -92,7 +92,8 @@ function fusionner(listes) {
   const vus = new Set(), sortie = [];
   listes.flat().forEach((x) => {
     const k = sansAccents(x.titre + '|' + x.sous);
-    if (x.titre && !vus.has(k)) { vus.add(k); sortie.push(x); }
+    // on écarte les homonymes loin de la Côte d'Azur (Marseille reste proposé)
+    if (x.titre && !vus.has(k) && distanceKm(x, VILLES.nice) < 180) { vus.add(k); sortie.push(x); }
   });
   return sortie.slice(0, 7);
 }
@@ -118,6 +119,7 @@ function brancher(nom) {
   };
   const prendre = (i) => {
     const c = choix[i]; if (!c) return;
+    clearTimeout(minuteur); if (ctrl) ctrl.abort();
     lieux[nom] = c; input.value = c.sous ? `${c.titre}, ${c.sous}` : c.titre;
     fermer(); calculer();
   };
@@ -132,7 +134,7 @@ function brancher(nom) {
     minuteur = setTimeout(() => {
       ctrl = new AbortController();
       let adresses = [], autres = [];
-      const maj = () => { choix = fusionner([rapides.slice(0, 3), adresses, autres]); afficher(); };
+      const maj = () => { if (lieux[nom]) return; choix = fusionner([rapides.slice(0, 3), adresses, autres]); afficher(); };
       chercherAdresses(q, ctrl.signal).then((r) => { adresses = r; maj(); }).catch(() => {});
       chercherLieux(q, ctrl.signal).then((r) => { autres = r; maj(); }).catch(() => {});
     }, 250);
