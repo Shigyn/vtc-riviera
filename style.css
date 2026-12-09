@@ -119,3 +119,26 @@ section { padding: clamp(4rem, 8vw, 6.5rem) clamp(1.2rem, 5vw, 4rem); }
   .appel-flottant { display: block; position: fixed; left: 1rem; right: 1rem; bottom: 1rem; z-index: 30; background: var(--texte); color: var(--blanc); text-align: center; font-weight: 500; padding: 1rem; border-radius: 4px; text-decoration: none; box-shadow: 0 8px 24px rgba(0, 0, 0, .18); }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .btn, .barre { transition: none; } }
+
+/* Forfaits */
+.liste li b { font-weight: 500; font-variant-numeric: tabular-nums; }
+.lien-calcul { display: inline-block; margin-top: 1.2rem; font-weight: 500; text-decoration: none; border-bottom: 1px solid currentColor; }
+
+/* Devis */
+.champ-adresse { position: relative; display: grid; gap: .35rem; }
+.champ-adresse label { font-size: .85rem; font-weight: 500; }
+.suggestions { position: absolute; top: 100%; left: 0; right: 0; z-index: 15; list-style: none; background: var(--blanc); border: 1px solid var(--trait); border-radius: 4px; margin-top: 4px; box-shadow: 0 12px 30px rgba(24, 27, 31, .12); max-height: 20rem; overflow-y: auto; }
+.suggestions li { padding: .65rem .9rem; cursor: pointer; display: grid; line-height: 1.35; }
+.suggestions li + li { border-top: 1px solid var(--perle); }
+.suggestions li b { font-weight: 500; font-size: .95rem; }
+.suggestions li span { font-size: .82rem; color: var(--doux); }
+.suggestions li:hover, .suggestions li[aria-selected="true"] { background: var(--perle); }
+.devis { background: var(--blanc); border: 1px solid var(--trait); border-radius: 4px; padding: 1.1rem 1.2rem; display: grid; gap: .2rem; }
+.devis-vide { color: var(--doux); font-size: .95rem; }
+.devis-prix { font-size: 2.4rem; font-weight: 300; line-height: 1.1; }
+.devis-prix-petit { font-size: 1.6rem; }
+.devis-ligne { font-weight: 500; }
+.devis-detail { color: var(--doux); font-size: .88rem; }
+.devis-peage { color: var(--texte); }
+.devis-note { color: var(--doux); font-size: .8rem; margin-top: .4rem; }
+.formulaire-note pre { white-space: pre-wrap; font: inherit; margin-top: .6rem; color: var(--doux); }

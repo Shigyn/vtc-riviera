@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"TaxiService","name":"Riviera Électrique","description":"Chauffeur privé VTC en Tesla Model Y sur la Côte d'Azur.","telephone":"+33630508314","image":"photos/og.jpg",
 "areaServed":[{"@type":"AdministrativeArea","name":"Alpes-Maritimes"},{"@type":"AdministrativeArea","name":"Var"},{"@type":"Country","name":"Monaco"}],
@@ -50,7 +50,7 @@
 </section>
 
 <section class="atouts">
-  <div><b>Prix fixe</b><span>annoncé avant le départ</span></div>
+  <div><b>Prix en direct</b><span>calculé avant de réserver</span></div>
   <div><b>Tesla Model Y</b><span>100 % électrique, silencieuse</span></div>
   <div><b>06 · 83 · Monaco</b><span>et longues distances</span></div>
 </section>
@@ -79,17 +79,14 @@
 
 <section class="trajets" id="trajets">
   <div class="trajets-tete">
-    <h2>Depuis l'aéroport de Nice</h2>
-    <p>Prix fixe sur demande, confirmé avant le départ.</p>
+    <h2>Forfaits aéroport de Nice</h2>
+    <p>Prix fixes dans les deux sens, de jour comme de nuit, sans majoration. Pour tout autre trajet, le prix se calcule en ligne.</p>
+    <a class="lien-calcul" href="#reserver">Calculer mon prix →</a>
   </div>
-  <ul class="liste">
-    <li><span>Nice centre</span><span>7 km</span></li>
-    <li><span>Antibes</span><span>20 km</span></li>
-    <li><span>Cannes</span><span>27 km</span></li>
-    <li><span>Monaco</span><span>30 km</span></li>
-    <li><span>Menton</span><span>40 km</span></li>
-    <li><span>Fréjus · Saint-Raphaël</span><span>65 km</span></li>
-    <li><span>Saint-Tropez</span><span>100 km</span></li>
+  <ul class="liste" data-editable-zone="forfaits">
+    <li><span>Aéroport ↔ Nice</span><b>30 €</b></li>
+    <li><span>Aéroport ↔ Cannes</span><b>80 €</b></li>
+    <li><span>Aéroport ↔ Monaco</span><b>90 €</b></li>
   </ul>
 </section>
 
@@ -117,11 +114,11 @@
 
 <section class="reserver" id="reserver">
   <div class="reserver-texte">
-    <h2>Réserver un trajet</h2>
-    <p>Indiquez votre trajet, vous recevez un prix fixe rapidement. Pour un départ dans l'heure, le plus simple est d'appeler.</p>
+    <h2>Votre prix en direct</h2>
+    <p>Tapez vos adresses : le prix s'affiche tout de suite. Vous réservez ensuite sur WhatsApp, en un message.</p>
     <ol class="etapes">
-      <li>Vous envoyez votre trajet</li>
-      <li>Vous recevez le prix, fixe</li>
+      <li>Vous indiquez votre trajet</li>
+      <li>Le prix s'affiche, vous réservez</li>
       <li>Je viens vous chercher à l'heure</li>
     </ol>
     <div class="reserver-liens">
@@ -129,19 +126,32 @@
       <a class="btn btn-wa" href="https://wa.me/33630508314" target="_blank" rel="noopener">WhatsApp</a>
     </div>
   </div>
-  <form class="formulaire" id="formulaire">
-    <label>Départ<input name="depart" required placeholder="Aéroport Nice Côte d'Azur"></label>
-    <label>Arrivée<input name="arrivee" required placeholder="Monaco, hôtel…"></label>
+  <form class="formulaire" id="formulaire" autocomplete="off">
+    <div class="champ-adresse">
+      <label for="depart">Départ</label>
+      <input id="depart" name="depart" required placeholder="Adresse, hôtel, aéroport, gare…" role="combobox" aria-expanded="false" aria-controls="sugg-depart" aria-autocomplete="list">
+      <ul class="suggestions" id="sugg-depart" role="listbox" hidden></ul>
+    </div>
+    <div class="champ-adresse">
+      <label for="arrivee">Arrivée</label>
+      <input id="arrivee" name="arrivee" required placeholder="Adresse, hôtel, aéroport, gare…" role="combobox" aria-expanded="false" aria-controls="sugg-arrivee" aria-autocomplete="list">
+      <ul class="suggestions" id="sugg-arrivee" role="listbox" hidden></ul>
+    </div>
     <div class="deux">
-      <label>Date<input name="date" type="date" required></label>
-      <label>Heure<input name="heure" type="time" required></label>
+      <label>Date<input name="date" id="date" type="date" required></label>
+      <label>Heure<input name="heure" id="heure" type="time" required></label>
     </div>
     <div class="deux">
       <label>Passagers<select name="passagers"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
       <label>Valises<select name="valises"><option>0</option><option selected>1</option><option>2</option><option>3</option><option>4</option></select></label>
     </div>
+
+    <div class="devis" id="devis" aria-live="polite">
+      <p class="devis-vide">Indiquez le départ et l'arrivée pour voir le prix.</p>
+    </div>
+
     <label>Votre téléphone<input name="tel" type="tel" required placeholder="06…"></label>
-    <button class="btn btn-fonce" type="submit">Envoyer sur WhatsApp</button>
+    <button class="btn btn-fonce" type="submit">Réserver sur WhatsApp</button>
     <p class="formulaire-note" id="note" hidden></p>
   </form>
 </section>
@@ -156,17 +166,10 @@
 
 <a class="appel-flottant" href="tel:+33630508314">Appeler · 06 30 50 83 14</a>
 
+<script src="devis.js?v=1"></script>
 <script>
 const barre = document.querySelector('.barre');
 addEventListener('scroll', () => barre.classList.toggle('pleine', scrollY > 40), { passive: true });
-
-// Aperçu : la demande n'est pas envoyée. Sur le vrai site, WhatsApp s'ouvre avec le message déjà rédigé.
-document.getElementById('formulaire').addEventListener('submit', (e) => {
-  e.preventDefault();
-  const note = document.getElementById('note');
-  note.hidden = false;
-  note.textContent = "Aperçu : sur le vrai site, ce bouton ouvre WhatsApp avec votre demande déjà écrite, prête à envoyer.";
-});
 </script>
 </body>
 </html>
