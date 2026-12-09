@@ -63,20 +63,38 @@ function libelle(p) {
   const rue = p.housenumber ? `${p.housenumber} ${p.street || ''}`.trim() : (p.street || '');
   const titre = p.name && p.name !== rue ? p.name : (rue || p.name || p.city || '');
   const lieu = [p.postcode, p.city || p.town || p.village].filter(Boolean).join(' ');
-  const sous = [rue && rue !== titre ? rue : '', lieu, p.countrycode && p.countrycode !== 'FR' ? p.country : ''].filter(Boolean).join(', ');
+  const sous = [rue && rue !== titre ? rue : '', lieu, p.countrycode && p.countrycode !== 'FR' && p.country !== (p.city || '') ? p.country : ''].filter(Boolean).join(', ');
   return { titre, sous };
 }
 
-async function chercher(q, signal) {
+// Adresses françaises : Géoplateforme (rapide). Hôtels, lieux et Monaco : Photon (plus lent, arrive ensuite).
+async function chercherAdresses(q, signal) {
+  const url = 'https://data.geopf.fr/geocodage/search?' + new URLSearchParams({ q, limit: '5', lat: '43.70', lon: '7.26' });
+  const r = await fetch(url, { signal });
+  if (!r.ok) throw new Error('recherche');
+  const d = await r.json();
+  return d.features.map((f) => {
+    const p = f.properties;
+    return { titre: p.name, sous: [p.postcode, p.city].filter(Boolean).join(' '), lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], ville: p.city || '', pays: 'FR' };
+  });
+}
+async function chercherLieux(q, signal) {
   const url = 'https://photon.komoot.io/api/?' + new URLSearchParams({ q, lang: 'fr', limit: '6', lat: '43.70', lon: '7.26', bbox: '4.5,42.8,8.0,44.6' });
   const r = await fetch(url, { signal });
   if (!r.ok) throw new Error('recherche');
   const d = await r.json();
-  const vus = new Set();
   return d.features.map((f) => {
     const p = f.properties, l = libelle(p);
     return { ...l, lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], ville: p.city || p.town || p.village || '', pays: p.countrycode || '' };
-  }).filter((x) => { const k = x.titre + x.sous; if (!x.titre || vus.has(k)) return false; vus.add(k); return true; });
+  });
+}
+function fusionner(listes) {
+  const vus = new Set(), sortie = [];
+  listes.flat().forEach((x) => {
+    const k = sansAccents(x.titre + '|' + x.sous);
+    if (x.titre && !vus.has(k)) { vus.add(k); sortie.push(x); }
+  });
+  return sortie.slice(0, 7);
 }
 
 function brancher(nom) {
@@ -111,12 +129,12 @@ function brancher(nom) {
     choix = rapides.slice(0, 3); actif = -1; afficher();
     clearTimeout(minuteur); if (ctrl) ctrl.abort();
     if (q.length < 3) return;
-    minuteur = setTimeout(async () => {
+    minuteur = setTimeout(() => {
       ctrl = new AbortController();
-      try {
-        const res = await chercher(q, ctrl.signal);
-        choix = [...rapides.slice(0, 3), ...res].slice(0, 7); afficher();
-      } catch (e) { /* recherche interrompue ou indisponible */ }
+      let adresses = [], autres = [];
+      const maj = () => { choix = fusionner([rapides.slice(0, 3), adresses, autres]); afficher(); };
+      chercherAdresses(q, ctrl.signal).then((r) => { adresses = r; maj(); }).catch(() => {});
+      chercherLieux(q, ctrl.signal).then((r) => { autres = r; maj(); }).catch(() => {});
     }, 250);
   });
   input.addEventListener('keydown', (e) => {
@@ -202,7 +220,7 @@ async function calculer() {
     <p class="devis-detail">Prise en charge ${euros(TARIFS.priseEnCharge)} + ${kmTxt} km × ${TARIFS.parKm.toLocaleString('fr-FR', { minimumFractionDigits: 2 })} € + ${minTxt} min × ${TARIFS.parMinute.toLocaleString('fr-FR', { minimumFractionDigits: 2 })} €</p>
     ${majTxt ? `<p class="devis-detail">${majTxt}</p>` : ''}
     ${prix === TARIFS.minimum ? `<p class="devis-detail">Prix minimum d'une course : ${euros(TARIFS.minimum)}</p>` : ''}
-    ${autoroute ? '<p class="devis-detail devis-peage">Péages en plus (trajet par autoroute)</p>' : ''}
+    ${autoroute ? '<p class="devis-detail devis-peage">Péages éventuels en plus (trajet par autoroute)</p>' : ''}
     <p class="devis-note">Prix indicatif, confirmé par le chauffeur à la réservation.</p>`;
 }
 
